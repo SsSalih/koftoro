@@ -1,0 +1,58 @@
+# Containerized Android Debug APK builder for Koftoro
+# Usage:
+#   docker build -f Dockerfile.apk -t koftoro-apk-builder .
+#   docker run --rm -v "$(pwd)/release:/output" koftoro-apk-builder
+# On Windows PowerShell:
+#   docker build -f Dockerfile.apk -t koftoro-apk-builder .
+#   docker run --rm -v "${PWD}/release:/output" koftoro-apk-builder
+
+FROM node:22-bookworm
+
+ARG JAVA_VERSION=21
+ARG ANDROID_CMDLINE_TOOLS_VERSION=11076708
+ARG ANDROID_COMPILE_SDK=35
+ARG ANDROID_BUILD_TOOLS=35.0.0
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+ENV PATH="${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools"
+
+# Install OpenJDK and utilities required for Android SDK & Gradle
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-${JAVA_VERSION}-jdk-headless \
+    unzip \
+    curl \
+    ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+ENV JAVA_HOME=/usr/lib/jvm/java-${JAVA_VERSION}-openjdk-amd64
+
+# Install Android SDK command-line tools and required SDK packages
+RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+  && curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip" -o /tmp/cmdline-tools.zip \
+  && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
+  && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
+  && rm /tmp/cmdline-tools.zip \
+  && yes | sdkmanager --licenses > /dev/null \
+  && sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}"
+
+WORKDIR /app/client
+
+# Install frontend dependencies and build web assets
+COPY client/package*.json ./
+RUN sh -c "if [ -f package-lock.json ]; then npm ci; else npm install; fi"
+
+COPY client/ ./
+RUN npm run build
+
+# Ensure Capacitor Android project is synced and Gradle wrapper is executable
+RUN sh -c "if [ ! -d android ]; then npx cap add android; fi" \
+  && npx cap sync android \
+  && chmod +x android/gradlew
+
+# Compile debug APK (Gradle downloads its configured wrapper version automatically)
+RUN cd android && ./gradlew assembleDebug --no-daemon
+
+# Default command copies the compiled APK to mounted /output directory
+CMD ["sh", "-c", "mkdir -p /output && cp /app/client/android/app/build/outputs/apk/debug/app-debug.apk /output/koftoro-debug.apk && ls -lh /output/koftoro-debug.apk"]

@@ -1,0 +1,30 @@
+services:
+  koftoro:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: koftoro
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_PATH: /data/koftoro.sqlite
+      CLIENT_DIST: /app/client/dist
+      JWT_SECRET: "${JWT_SECRET:-koftoro-degistir-guclu-bir-gizli-anahtar-2025}"
+      TZ: "${TZ:-Europe/Istanbul}"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

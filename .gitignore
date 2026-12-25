@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+dist/
+client/dist/
+server/dist/
+release/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.jks
+*.keystore
+
+# Local SQLite database & Docker volume data
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Android / Gradle generated artifacts
+client/android/.gradle/
+client/android/build/
+client/android/app/build/
+client/android/capacitor-cordova-android-plugins/build/
+client/android/local.properties
+client/android/.idea/
+*.apk
+!Dockerfile.apk
+*.aab
+
+# Logs & coverage
+logs/
+*.log
+npm-debug.log*
+coverage/
+server/coverage/
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

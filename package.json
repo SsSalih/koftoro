@@ -1,0 +1,29 @@
+{
+  "name": "koftoro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Koftoro - Kendi sunucunda barindirilan Turkce aliskanlik ve rutin takip uygulamasi",
+  "scripts": {
+    "install:server": "npm --prefix server install",
+    "install:client": "npm --prefix client install",
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "build:server": "npm --prefix server run build",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "test:server": "npm --prefix server test",
+    "test": "npm --prefix server test",
+    "start": "node server/dist/index.js",
+    "cap:sync": "npm --prefix client run build && npx --prefix client cap sync android",
+    "cap:open": "npx --prefix client cap open android",
+    "android:apk": "npm --prefix client run build && npx --prefix client cap sync android",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f koftoro",
+    "docker:apk": "docker build -f Dockerfile.apk -t koftoro-apk-builder . && docker run --rm -v \"./release:/output\" koftoro-apk-builder"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
