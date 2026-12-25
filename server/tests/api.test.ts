@@ -466,4 +466,28 @@ describe('Koftoro Backend API', () => {
     expect(u2Habits.body.habits).toHaveLength(1);
     expect(u2Habits.body.habits[0].name).toBe('Yürüyüş');
   });
+
+  it('sets security headers, blocks scanner probes, and enforces login rate limits', async () => {
+    const securedApp = createApp({ enableRateLimit: true });
+
+    const health = await request(securedApp).get('/api/health');
+    expect(health.status).toBe(200);
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+    expect(health.headers['x-frame-options']).toBe('DENY');
+    expect(health.headers['x-powered-by']).toBeUndefined();
+
+    for (const probe of ['/.env', '/.git/config', '/wp-login.php']) {
+      const res = await request(securedApp).get(probe);
+      expect(res.status).toBe(404);
+    }
+
+    let lastStatus = 0;
+    for (let i = 0; i < 16; i += 1) {
+      const res = await request(securedApp)
+        .post('/api/auth/login')
+        .send({ identifier: 'nobody@example.com', password: 'wrongpassword' });
+      lastStatus = res.status;
+    }
+    expect(lastStatus).toBe(429);
+  });
 });

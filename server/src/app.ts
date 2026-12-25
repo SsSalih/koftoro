@@ -17,18 +17,24 @@ import pausesRouter from './routes/pauses.js';
 import notificationsRouter from './routes/notifications.js';
 import backupRouter from './routes/backup.js';
 import { errorHandler } from './middleware/error.js';
+import { securityHeaders, blockSuspiciousPaths, createRateLimiter } from './middleware/security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export interface AppOptions {
   clientDist?: string;
+  enableRateLimit?: boolean;
 }
 
 export function createApp(options: AppOptions = {}) {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal');
+
+  app.use(securityHeaders);
+  app.use(blockSuspiciousPaths);
 
   app.use(
     cors({
@@ -40,7 +46,49 @@ export function createApp(options: AppOptions = {}) {
     })
   );
 
-  app.use(express.json({ limit: '10mb' }));
+  // Larger JSON body limit strictly for backup restore endpoint
+  app.use('/api/backup', express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '1mb' }));
+
+  const useRateLimit = options.enableRateLimit ?? process.env.NODE_ENV !== 'test';
+  if (useRateLimit) {
+    const generalLimiter = createRateLimiter({
+      keyPrefix: 'api',
+      windowMs: 60 * 1000,
+      max: 300,
+      message: 'Çok fazla istek gönderildi. Lütfen kısa bir süre sonra tekrar deneyin.',
+    });
+    const loginLimiter = createRateLimiter({
+      keyPrefix: 'login',
+      windowMs: 15 * 60 * 1000,
+      max: 15,
+      message: 'Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin.',
+    });
+    const registerLimiter = createRateLimiter({
+      keyPrefix: 'register',
+      windowMs: 60 * 60 * 1000,
+      max: 10,
+      message: 'Çok fazla kayıt denemesi yapıldı. Lütfen daha sonra tekrar deneyin.',
+    });
+    const passwordLimiter = createRateLimiter({
+      keyPrefix: 'password',
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      message: 'Çok fazla şifre değiştirme denemesi yapıldı. Lütfen daha sonra tekrar deneyin.',
+    });
+    const backupImportLimiter = createRateLimiter({
+      keyPrefix: 'backup-import',
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      message: 'Çok fazla yedek içe aktarma denemesi yapıldı. Lütfen daha sonra tekrar deneyin.',
+    });
+
+    app.use('/api/auth/login', loginLimiter);
+    app.use('/api/auth/register', registerLimiter);
+    app.use('/api/auth/password', passwordLimiter);
+    app.use('/api/backup/import', backupImportLimiter);
+    app.use('/api', generalLimiter);
+  }
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);

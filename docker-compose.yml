@@ -5,6 +5,10 @@ services:
       dockerfile: Dockerfile
     container_name: koftoro
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     ports:
       - "${PORT:-3000}:3000"
     environment:
@@ -16,6 +20,11 @@ services:
       TZ: "${TZ:-Europe/Istanbul}"
     volumes:
       - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         [
