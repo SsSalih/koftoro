@@ -102,7 +102,7 @@ apply_safe() {
   print_header "1/3 - Fail2ban kuruluyor ve etkinlestiriliyor (SSH + varsa Nginx)"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y --no-install-recommends fail2ban unattended-upgrades apt-listchanges
+  apt-get install -y --no-install-recommends fail2ban python3-systemd unattended-upgrades apt-listchanges
 
   mkdir -p /etc/fail2ban/jail.d
   cat > /etc/fail2ban/jail.d/koftoro-server.local <<'EOF'
@@ -114,6 +114,7 @@ ignoreip = 127.0.0.1/8 ::1 192.168.0.0/16 10.0.0.0/8 100.64.0.0/10
 
 [sshd]
 enabled = true
+backend = systemd
 EOF
 
   if [ -f /var/log/nginx/access.log ] && [ -f /var/log/nginx/error.log ]; then
@@ -130,6 +131,7 @@ EOF
 
   systemctl enable --now fail2ban
   systemctl restart fail2ban
+  sleep 1
   fail2ban-client status || true
 
   print_header "2/3 - Otomatik guvenlik guncellemeleri etkinlestiriliyor"
