@@ -34,7 +34,7 @@ RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
   && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
   && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
   && rm /tmp/cmdline-tools.zip \
-  && yes | sdkmanager --licenses > /dev/null \
+  && (yes || true) | sdkmanager --licenses > /dev/null 2>&1 \
   && sdkmanager "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}"
 
 WORKDIR /app/client
@@ -49,6 +49,7 @@ RUN npm run build
 # Ensure Capacitor Android project is synced and Gradle wrapper is executable
 RUN sh -c "if [ ! -d android ]; then npx cap add android; fi" \
   && npx cap sync android \
+  && sed -i 's/\r$//' android/gradlew \
   && chmod +x android/gradlew
 
 # Compile debug APK (Gradle downloads its configured wrapper version automatically)
