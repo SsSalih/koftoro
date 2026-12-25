@@ -18,7 +18,7 @@ release/
 *.keystore
 
 # Local SQLite database & Docker volume data
-data/
+/data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
